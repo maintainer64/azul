@@ -1,2 +1,12 @@
-node_modules
-npm-debug.log
+.git
+.github
+.env
+data
+legacy
+scripts
+testdata
+**/node_modules
+**/dist
+**/playwright-report
+**/test-results
+**/*.sqlite*

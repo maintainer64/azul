@@ -1,34 +1,38 @@
-#### The project is not being actively maintained
+# Azul · керамический стол
 
-# Mosaic Game
+Браузерный стол на 2–4 места с плитками 2.5D. Доступны классическая и серая стена, смешанные партии с ботами четырёх сложностей, просмотр планшетов соперников, приглашения и режим наблюдения. Русский язык включён по умолчанию, английский доступен в переключателе. Из главного меню можно начать партию с ботом, играть за всех участников на одном устройстве, пройти обучение или продолжить сохранённую игру. Настройки дневного и вечернего освещения, звука и скорости анимаций сохраняются в браузере. На телефоне меню партии открывается через кнопку «•••», а подтверждение хода доступно у нижнего края экрана.
 
-![Header](https://github.com/maciejmatu/mosaic/blob/master/public/header.png)
+## Запуск
 
-### What is Mosaic
+```sh
+docker compose up --build -d
+```
 
-It's an online multiplayer board game heavily inspired by [Azul](https://boardgamegeek.com/boardgame/230802/azul) created by Michael Kiesling. The gameplay rules and stages are the same with a small difference: counting points and mixing used tiles is done automatically.
+Откройте [localhost:8080](http://localhost:8080). Для игры по локальной сети запустите Compose с `BIND_ADDRESS=0.0.0.0` и отправьте ссылку с сетевым адресом хоста. При размещении за HTTPS-прокси выставьте `AZUL_SECURE_COOKIE=1` и проксируйте WebSocket.
 
-If you are new to Azul and Mosaic, you can find rules and playthrough on [youtube](https://www.youtube.com/watch?v=csJL-78NEPQ) or read the [rulebook](https://www.ultraboardgames.com/azul/game-rules.php)
+Ведущий создаёт комнату, выбирает места для людей и сложности ботов. Люди входят по нику. Группы плиток можно перетаскивать на подсвеченные ряды планшета или выбрать нажатием и подтвердить ход. Для возвращения в комнату используется cookie того же браузера. Жёсткий таймер делает допустимый автоход, мягкий продолжает отсчёт просрочки. Во время игры все люди могут согласовать откат к позиции перед последним человеческим ходом. После партии реванш сохраняет состав и настройки и создаёт новую раздачу.
 
-### How it started
+SQLite хранится в томе `azul-data`. Сервер использует GORM и драйвер modernc в сборке `CGO=0`. При переходе со старого сервера дайте открытым партиям завершиться. У новой версии отдельный формат хранения.
 
-This project started as a quick personal weekend hackathon, but I decided to continue developing it and make it open to people who want to play board games with their friends, but can't because some dude in China ate a Bat...
+## Разработка и проверки
 
-### Tech stack
+Go 1.26+, Node.js 22.12+ и npm.
 
-The core of the game is:
+```sh
+npm --prefix web ci
+npm --prefix web run build
+make dev
+```
 
-- [boardgame.io](https://boardgame.io/)
-- Typescript
-- React
-- Node.js
+Для обновления клиента в режиме разработки запустите `npm --prefix web run dev` вместе с сервером на порту 8080. Vite проксирует HTTP и WebSocket. `make build` создаёт самостоятельный бинарник `bin/azul` со встроенным клиентом.
 
-I also use other libraries to play around with them or test their capabilities, but those may change with time.
+```sh
+npm --prefix web exec -- playwright install chromium
+make test
+make arena
+scripts/smoke-container.sh
+```
 
-### Design
+Golden-тесты выполняют код подсчёта из [старого TypeScript-движка](legacy/mosaic/src/game/index.ts) на тех же позициях, которые проверяет Go. Новые правила и спорные случаи проверяются по [правилам издателя](https://cdn.svc.asmodee.net/production-nextmove/uploads/sites/4/2024/06/EN-Azul-Rules-Next-Move-web.pdf). В частности, Go применяет нижнюю границу счёта, официальный бонус за столбец и правило ничьей.
 
-I'm not that great of a designer so I asked [Matt Karski](https://www.behance.net/MateuszKarski) for help, and he came up with a great playful design!
-
-### Development
-
-If you are interested in joining the project, [send me a message](mailto:maciek.matuszewski@gmail.com), or simply create an issue on which you would like to work and we can discuss it there!
+CI проверяет PR и push в `master`, прикладывает отчёт Playwright и снимки стола, проверяет контейнер и сохранение после перезапуска. Расширенная Bot Arena запускается по расписанию и вручную. Проверенные внутренние PR публикуют `dev-N`. Опубликованные GitHub Releases публикуют SemVer-теги для Linux amd64 и arm64. Тег `latest` в `ghcr.io/maintainer64/azul` обновляется для релиза, который GitHub считает текущим стабильным.

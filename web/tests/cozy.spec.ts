@@ -1,0 +1,70 @@
+import { expect, test } from '@playwright/test';
+
+test('menu starts a server match and restores its theme and resume link', async ({ page }, info) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Azul' })).toBeVisible();
+  await info.attach('Play menu', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+  const audio = page.waitForResponse(/\/assets\/audio-[^/]+\.js$/);
+  await page.getByRole('button', { name: 'Настройки' }).click();
+  expect((await audio).ok()).toBe(true);
+  await page.getByRole('radio', { name: 'Тёмная' }).check();
+  await page.getByLabel('Без звука').check();
+  await page.getByRole('button', { name: 'Закрыть' }).click();
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'evening');
+  await expect(page.getByRole('radio', { name: 'Играть с ботом' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Эксперт' })).toBeVisible();
+  await page.evaluate(() => { document.body.dataset.testDocument = 'menu'; });
+  await page.getByRole('button', { name: 'Начать игру' }).click();
+  await expect(page.getByRole('heading', { name: 'Стол с фабриками' })).toBeVisible();
+  await expect(page.locator('body')).toHaveAttribute('data-test-document', 'menu');
+  const room = page.url();
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Продолжить партию' })).toHaveAttribute('href', new URL(room).pathname);
+});
+
+test('same-device and tutorial matches use real players and actions', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('radio', { name: 'На одном устройстве' }).check();
+  await page.getByRole('button', { name: 'Начать игру' }).click();
+  await expect(page.getByRole('heading', { name: 'Стол с фабриками' })).toBeVisible();
+  const endpoint = () => '/api' + new URL(page.url()).pathname;
+  const first = await (await page.request.get(endpoint())).json();
+  await page.locator('.tile-group:enabled').first().click();
+  await page.getByRole('button', { name: 'Штрафной ряд', exact: true }).click();
+  await page.getByRole('button', { name: 'Подтвердить ход' }).click();
+  await expect.poll(async () => (await (await page.request.get(endpoint())).json()).game.current).not.toBe(first.game.current);
+  await expect(page.locator('.tile-group:enabled').first()).toBeVisible();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Как играть' }).click();
+  await page.getByRole('button', { name: 'Лазурь · 1' }).click();
+  await expect(page.getByText(/Выбрано плиток: 2/)).toBeVisible();
+  await page.getByRole('button', { name: 'Положить в ряд' }).click();
+  await expect(page.getByText(/В ряду — 2, в центре — 2/)).toBeVisible();
+  await page.getByRole('button', { name: 'Очки и штрафы' }).click();
+  await expect(page.getByText('3 по горизонтали + 3 по вертикали = 6 очков.')).toBeVisible();
+  await page.getByRole('button', { name: 'Одна плитка' }).click();
+  await expect(page.getByText('1 очко за плитку без соседей.')).toBeVisible();
+  await page.getByRole('button', { name: 'Победа' }).click();
+  await expect(page.getByText('За каждый полный столбец')).toBeVisible();
+  await page.getByRole('button', { name: 'Начать обучение' }).click();
+  await expect(page.locator('.tutorial-ribbon')).toContainText('Возьмите плитки одного цвета');
+});
+
+test('online games open the room list before setup', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const solo = page.getByRole('radio', { name: 'Играть с ботом' });
+  await solo.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('radio', { name: 'Играть с друзьями' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Эксперт' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Открыть комнаты' }).click();
+  await expect(page).toHaveURL(/\/lobby$/);
+  await page.getByRole('link', { name: 'Создать комнату' }).click();
+  await expect(page.getByLabel('Место 2')).toHaveValue('human');
+  await page.getByRole('radio', { name: 'Без таймера' }).check();
+  await expect(page.getByRole('radio', { name: '30 сек.' })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await info.attach('Mobile room form', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+});

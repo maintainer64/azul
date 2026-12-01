@@ -1,0 +1,20 @@
+[
+  {
+    "name": "single placement and floor penalty",
+    "wall": [[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],
+    "pattern": [1,0,0,0,0],
+    "count": [1,0,0,0,0],
+    "floor": [6,2,0,0,0,0,0],
+    "start": 10,
+    "score": 9
+  },
+  {
+    "name": "horizontal and vertical runs both count the new tile",
+    "wall": [[0,0,3,0,0],[0,1,0,3,0],[0,0,1,0,0],[0,0,0,0,0],[0,0,0,0,0]],
+    "pattern": [0,2,0,0,0],
+    "count": [0,2,0,0,0],
+    "floor": [0,0,0,0,0,0,0],
+    "start": 10,
+    "score": 16
+  }
+]
