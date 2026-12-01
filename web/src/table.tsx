@@ -342,10 +342,16 @@ export function Table(props: {
     const n = Math.abs(value);
     return (value < 0 ? '+' : '') + Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
   };
+  function factoryPlace(index: number) {
+    const columns = props.game.factories.length === 5 ? [2,6,3,4,5]
+      : props.game.factories.length === 7 ? [1,2,6,7,3,4,5] : [1,2,6,7,2,3,4,5,6];
+    return { '--factory-column': columns[index], '--factory-row': index < (columns.length === 5 ? 2 : 4) ? 1 : 2 };
+  }
+
   function tray(index: number, amounts: () => number[]) {
     const title = () => index === CENTER ? l('Центр стола','Center of the table') : t('factory') + ' ' + (index + 1);
     const entries = () => amounts().flatMap((amount, i) => Array.from({ length: index === CENTER ? Number(amount > 0) : amount },(_, slot) => ({color:i+1, first:slot===0})));
-    return <div class="tray" data-tray={index} classList={{ center: index === CENTER, 'tray-empty': index !== CENTER && !entries().length }}>
+    return <div class="tray" data-tray={index} style={index === CENTER ? undefined : factoryPlace(index)} classList={{ center: index === CENTER, 'tray-empty': index !== CENTER && !entries().length }}>
       <span class="tray-name" title={title()}>{index === CENTER ? title() : index + 1}</span>
       <div class="tray-tiles">
         <Index each={entries()}>
@@ -365,6 +371,11 @@ export function Table(props: {
               <Show when={index === CENTER}><span class="center-quantity" aria-hidden="true">×{amounts()[entry().color - 1]}</span></Show>
             </button>}
         </Index>
+        <Show when={index !== CENTER}>
+          <For each={Array.from({ length: Math.max(0, 4 - entries().length) }, (_, i) => i)}>{() =>
+            <span class="factory-recess" aria-hidden="true" />
+          }</For>
+        </Show>
         <Show when={index === CENTER && props.game.marker}><span class="marker" aria-label={t('marker')} title={t('marker')}><Tile color={6} /></span></Show>
       </div>
     </div>;

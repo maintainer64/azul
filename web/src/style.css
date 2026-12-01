@@ -621,3 +621,80 @@ h1,h2 { font-family: inherit; font-weight: 720; letter-spacing: -.032em; }
   .mobile-game-toggle { display: inline-grid; place-items: center; min-width: 44px; min-height: 38px; }
   .factory-grid,.factory-table[data-factories="7"] .factory-grid { grid-template-columns: repeat(5,minmax(0,1fr)); }
 }
+
+/* Factories and the center sit on one playing surface. */
+:root {
+  --table-surface: #e5e8ee;
+  --dish-face: #f8fafd;
+  --dish-rim: #bec9d8;
+  --tile-recess: #e9edf4;
+  --table-shadow: #263b5730;
+}
+:root[data-theme=evening] {
+  --table-surface: #243044;
+  --dish-face: #303e54;
+  --dish-rim: #52657d;
+  --tile-recess: #243246;
+  --table-shadow: #0e162970;
+}
+.container:has(.room-in-play) .table-layout {
+  background: radial-gradient(ellipse at 51% 6%,color-mix(in srgb,var(--dish-face),transparent 35%),transparent 76%),var(--table-surface);
+  border-color: var(--dish-rim);
+}
+.factory-table .tray:not(.center) {
+  background: var(--dish-face);
+  border-color: var(--dish-rim);
+  box-shadow: 0 3px 0 var(--dish-rim), 0 5px 9px var(--table-shadow);
+}
+.factory-table .tray.tray-empty { opacity: .76; border-style: solid; }
+.factory-recess {
+  width: 80%; aspect-ratio: 1; place-self: center; border-radius: 16%;
+  background: var(--tile-recess); box-shadow: inset 0 2px 3px var(--table-shadow);
+}
+.factory-table .center {
+  background: color-mix(in srgb,var(--dish-face),transparent 60%); border-color: var(--dish-rim);
+}
+.table-layout .own { border-color: var(--dish-rim); border-radius: 14px; }
+.table-layout .own.own-turn { border-color: var(--legal-edge); box-shadow: 0 3px 0 color-mix(in srgb,var(--legal-edge),transparent 35%); }
+.own .board-matrix { border-color: transparent; background: var(--tile-recess); }
+.own .pattern-row:not(.actionable):not(.grab-wall) { border-color: transparent; background: transparent; }
+
+@media (min-width: 701px) and (min-height: 601px) {
+  .container:has(.room-in-play) :is(.room-heading,.table-layout,.table-utilities,.match-services,.tutorial-ribbon) { max-width: 950px; }
+  .table-layout { grid-template-areas: 'market' 'own' 'rivals'; grid-template-columns: minmax(0,1fr); padding: clamp(.7rem,2vw,1.45rem); }
+  .table-layout .market { padding: 0; }
+  .market .section-heading { margin-inline: auto; max-width: 800px; }
+  .factory-table[data-factories] {
+    max-width: 820px; margin-inline: auto; grid-template-columns: repeat(7,minmax(0,1fr)); gap: .65rem; align-items: center;
+  }
+  .factory-grid { display: contents; }
+  .factory-table .tray:not(.center) {
+    --dish-slot: clamp(26px,3vw,36px);
+    position: relative; grid-column: var(--factory-column); grid-row: var(--factory-row);
+    width: min(100%,100px); min-height: 0; aspect-ratio: 1; border-radius: 50%;
+    align-content: center; justify-content: center; padding: 0;
+  }
+  .factory-table .tray:not(.center) .tray-name { position: absolute; top: 1px; left: 0; right: 0; font-size: .59rem; }
+  .factory-table .tray:not(.center) .tile { --tile-size: calc(var(--dish-slot) - 4px); }
+  .factory-table .center {
+    grid-column: 3 / span 3; grid-row: 1; justify-content: center; min-height: 72px; border-radius: 24px;
+  }
+  .factory-table .center .tray-name { width: 100%; text-align: center; }
+  .factory-table .center .tray-tiles { justify-content: center; }
+  .table-layout .own { width: min(690px,100%); justify-self: center; }
+  .table-layout .own .player-board { --tile-size: clamp(27px,3.8vw,41px); --board-gap: .33rem; }
+  .table-layout .rivals { margin-top: .4rem; }
+}
+@media (min-width: 900px) and (min-height: 601px) {
+  .own .player-board { display: grid; grid-template-columns: minmax(0,1fr) max-content; column-gap: .55rem; }
+  .own .board-names { grid-area: 1 / 1; }
+  .own .board-matrix { grid-area: 2 / 1; }
+  .own .floor-wrap { grid-area: 1 / 2 / span 2; margin-top: 0; text-align: center; }
+  .own .floor-tiles { --tile-size: 30px; flex-direction: column; gap: .2rem; margin: .16rem auto 0; }
+  .own .floor-tiles > span { grid-template-columns: 1.35rem auto; align-items: center; }
+}
+@media (max-width: 700px) {
+  .factory-table .tray:not(.center) { border-radius: 27px / 22px; }
+  .factory-table .tray:not(.center) .tray-name { padding-left: .24rem; }
+  .table-layout .own.own-turn { box-shadow: 0 2px 0 color-mix(in srgb,var(--legal-edge),transparent 40%); }
+}

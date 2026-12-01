@@ -27,6 +27,15 @@ test('live table supports keyboard preview, legal drops and rival inspection', a
   await page.getByRole('link', { name: 'Create room' }).click();
   await startTable(page, 'Tile workshop', 'classic', 'off', 4);
   await expect(page.locator('.tray')).toHaveCount(10);
+  const leftDish = (await page.locator('[data-tray="0"]').boundingBox())!;
+  const center = (await page.locator('.tray.center').boundingBox())!;
+  const rightDish = (await page.locator('[data-tray="3"]').boundingBox())!;
+  const bottomDish = (await page.locator('[data-tray="8"]').boundingBox())!;
+  const ownBoard = (await page.locator('.own').boundingBox())!;
+  expect(leftDish.x + leftDish.width).toBeLessThan(center.x);
+  expect(center.x + center.width).toBeLessThan(rightDish.x);
+  expect(bottomDish.y).toBeGreaterThan(center.y);
+  expect(ownBoard.y).toBeGreaterThan(bottomDish.y + bottomDish.height);
   const tile = page.locator('.tile-group:enabled').first();
   await tile.focus();
   await page.keyboard.press('Enter');
@@ -40,6 +49,7 @@ test('live table supports keyboard preview, legal drops and rival inspection', a
   await expect(page.getByRole('button', { name: 'Confirm move' })).toBeEnabled();
 
   const before = await readRoom(page);
+  await tile.scrollIntoViewIfNeeded();
   const from = (await tile.boundingBox())!;
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
