@@ -1,0 +1,209 @@
+.china {
+  --t1: #1b4c92;
+  --t2: #3368ab;
+  --t3: #4d83bd;
+  --t4: #183475;
+}
+.china .axis .c0 {
+  background: #dce8f3;
+}
+.north {
+  --t1: #af452c;
+  --t2: #303535;
+  --t3: #af452c;
+  --t4: #303535;
+}
+.north .tile {
+  border-radius: 9%;
+}
+.garden .tile {
+  border-radius: 50%;
+}
+.garden .play-grid {
+  gap: 6px;
+}
+.garden .play-grid button:nth-child(4n + 2) {
+  margin-right: 6px;
+  transform: translateX(-3px);
+}
+.garden .play-grid button:nth-child(4n + 3) {
+  margin-left: 6px;
+  transform: translateX(3px);
+}
+.garden .play-grid button:nth-child(n + 5):nth-child(-n + 8) {
+  margin-bottom: 8px;
+}
+.cats .tile,
+.quilt .tile {
+  outline: 1px dashed #ffffff80;
+  outline-offset: -5px;
+}
+.cats .tile.c5 {
+  --piece: #844c34;
+  border-radius: 50%;
+}
+.valley {
+  --t2: #88a245;
+  --t3: #858392;
+  --t4: #316451;
+}
+.glass .play-grid .tile:not(.c0),
+.glass .market .tile {
+  background: linear-gradient(145deg, #ffffff3d, transparent 60%), var(--piece);
+  font-size: clamp(19px, 3vw, 32px);
+}
+.tile .swatch {
+  position: absolute;
+  right: 4%;
+  bottom: 4%;
+  width: 27%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #13233755;
+}
+.tile .swatch svg {
+  width: 83%;
+  height: 83%;
+  stroke-width: 2.4;
+}
+.duel .tile > svg {
+  width: 55%;
+  height: 55%;
+}
+
+/* Color is repeated in the symbol or the phase number. */
+.stones {
+  --t1: #2c649b;
+  --t2: #d79831;
+  --t3: #b94d40;
+  --t4: #258275;
+  --t5: #b58133;
+}
+.stones .tile,
+.lights .tile {
+  border-radius: 50%;
+}
+.stones .tile:not(.c0) svg {
+  padding: 5%;
+  border-radius: 50%;
+  outline: 1px dashed #fff8daae;
+  outline-offset: 2px;
+}
+.coral {
+  --t1: #247a95;
+  --t2: #c18943;
+  --t3: #de6a5b;
+  --t4: #349486;
+}
+.coral .tile {
+  border-radius: 36% 50%;
+}
+.coral .tile.c0 {
+  background: #deeeeb;
+}
+.moon {
+  --t1: #384162;
+  --t2: #8861a1;
+  --t3: #b17a28;
+  --t4: #477798;
+}
+.moon .tile {
+  border-radius: 50%;
+}
+.moon .c3 svg {
+  fill: currentColor;
+}
+.moon .play-grid .tile.c0 {
+  background: #e4e5ef;
+}
+.city {
+  --t1: #497290;
+  --t2: #ba832f;
+  --t3: #b95d45;
+  --t4: #408470;
+}
+.district {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  justify-content: center;
+  height: 55px;
+}
+.district.upright {
+  flex-direction: column;
+}
+.district .tile {
+  width: 26px;
+}
+.district .tile:first-child::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: white;
+  position: absolute;
+  top: 1px;
+  left: 1px;
+}
+.lights {
+  --t1: #386294;
+  --t2: #d89231;
+  --t3: #b84c3a;
+  --t4: #287d66;
+}
+.lights .tile.c0 {
+  background: #dbe7ef;
+}
+.lights .tile:not(.c0) {
+  background: radial-gradient(circle, #fff7b757, transparent 75%), var(--piece);
+}
+.wild {
+  --t1: #317697;
+  --t2: #a28333;
+  --t3: #84686b;
+  --t4: #357756;
+}
+.wild .market button {
+  gap: 3px;
+}
+.wild .market button small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.wild .tile > .swatch {
+  width: 32%;
+}
+.wild .tile > svg {
+  width: 56%;
+  height: 56%;
+}
+@media (max-width: 650px) {
+  .district {
+    height: 43px;
+  }
+  .district .tile {
+    width: 20px;
+  }
+  .wild .market button small {
+    font-size: 11px;
+  }
+}
+.held .shape {
+  grid-auto-columns: 12px;
+  grid-auto-rows: 12px;
+  gap: 1px;
+  font-size: 12px;
+  justify-content: center;
+}
+.held .district {
+  gap: 1px;
+  height: 37px;
+}
+.held .district .tile {
+  width: 15px;
+}
+.drag-tile .shape {
+  justify-content: center;
+}

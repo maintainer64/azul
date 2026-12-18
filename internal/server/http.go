@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -17,9 +18,10 @@ import (
 	"github.com/gorilla/websocket"
 	"github.com/maintainer64/azul/internal/bot"
 	"github.com/maintainer64/azul/internal/game"
+	"github.com/maintainer64/azul/internal/play"
 )
 
-const sessionCookie = "azul_session"
+const sessionCookie = "uzor_session"
 
 func (s *Service) Handler(assets fs.FS, secureCookies bool) http.Handler {
 	mux := http.NewServeMux()
@@ -35,6 +37,9 @@ func (s *Service) Handler(assets fs.FS, secureCookies bool) http.Handler {
 		http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: token, Path: "/", HttpOnly: true, Secure: secureCookies || r.TLS != nil, SameSite: http.SameSiteLaxMode, MaxAge: 365 * 24 * 3600})
 		jsonResponse(w, http.StatusOK, map[string]bool{"ready": true})
 	})
+	mux.HandleFunc("GET /api/games", func(w http.ResponseWriter, r *http.Request) { jsonResponse(w, http.StatusOK, play.Catalog) })
+	mux.HandleFunc("GET /api/games/{id}/preview", previewHTTP)
+	mux.HandleFunc("GET /api/journal", s.journalHTTP)
 	mux.HandleFunc("GET /api/rooms", s.listHTTP)
 	mux.HandleFunc("POST /api/rooms", s.createHTTP)
 	mux.HandleFunc("GET /api/rooms/{id}", s.snapshotHTTP)
@@ -144,14 +149,53 @@ func decode(w http.ResponseWriter, r *http.Request, to any) bool {
 	return true
 }
 
+// Previews use a separate, reproducible deal. Nothing is registered or saved.
+func previewHTTP(w http.ResponseWriter, r *http.Request) {
+	id := play.ID(r.PathValue("id"))
+	rules := game.Ruleset("")
+	if id == play.Azul {
+		rules = game.Classic
+		if r.URL.Query().Get("rules") == "gray" {
+			rules = game.Gray
+		}
+	}
+	pos := play.New(id, 2, rules, 137)
+	if pos == nil {
+		writeError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	// Show an example in progress so that placement bonuses are visible.
+	for i := range 6 {
+		if id == play.Azul && i == 2 {
+			break
+		}
+		legal := pos.Observe(pos.Current()).Legal
+		if len(legal) == 0 {
+			break
+		}
+		next, _, err := pos.Next((i*13 + 5) % len(legal))
+		if err != nil {
+			break
+		}
+		pos = next
+	}
+	jsonResponse(w, http.StatusOK, pos.Observe(pos.Current()))
+}
+
 type roomListing struct {
-	ID      string       `json:"id"`
-	Name    string       `json:"name"`
-	Rules   game.Ruleset `json:"rules"`
-	Players int          `json:"players"`
-	Free    int          `json:"free"`
-	Status  string       `json:"status"`
-	Mine    bool         `json:"mine"`
+	ID       string      `json:"id"`
+	Name     string      `json:"name"`
+	Game     play.ID     `json:"game"`
+	Updated  time.Time   `json:"updated"`
+	Mode     string      `json:"mode"`
+	Players  int         `json:"players"`
+	Free     int         `json:"free"`
+	Status   string      `json:"status"`
+	Mine     bool        `json:"mine"`
+	Private  bool        `json:"private"`
+	Seats    []bot.Level `json:"seats"`
+	Round    int         `json:"round,omitempty"`
+	YourTurn bool        `json:"yourTurn"`
 }
 
 func (s *Service) listHTTP(w http.ResponseWriter, r *http.Request) {
@@ -162,7 +206,11 @@ func (s *Service) listHTTP(w http.ResponseWriter, r *http.Request) {
 		d := &room.data
 		mine := d.seat(sessionID) >= 0
 		if !d.Private || mine {
-			item := roomListing{ID: room.id, Name: d.Name, Rules: d.Settings.Rules, Players: len(d.Settings.Seats), Status: "waiting", Mine: mine}
+			item := roomListing{
+				ID: room.id, Name: d.Name, Game: d.Settings.Game, Updated: d.Updated,
+				Mode: d.Settings.Mode, Players: len(d.Settings.Seats), Seats: d.Settings.Seats,
+				Status: "waiting", Mine: mine, Private: d.Private,
+			}
 			if d.Game == nil {
 				for i, level := range d.Settings.Seats {
 					if level == bot.Human && d.Sessions[i] == "" {
@@ -170,9 +218,12 @@ func (s *Service) listHTTP(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 			} else {
-				item.Status = "playing"
-				if d.Game.Phase == game.Finished {
+				item.Round = d.Game.Round()
+				if d.Game.Finished() {
 					item.Status = "finished"
+				} else {
+					item.Status = "playing"
+					item.YourTurn = d.canMove(d.seat(sessionID))
 				}
 			}
 			list = append(list, item)
@@ -183,8 +234,14 @@ func (s *Service) listHTTP(w http.ResponseWriter, r *http.Request) {
 		if list[i].Mine != list[j].Mine {
 			return list[i].Mine
 		}
-		if list[i].Free != list[j].Free {
-			return list[i].Free > list[j].Free
+		if list[i].YourTurn != list[j].YourTurn {
+			return list[i].YourTurn
+		}
+		if !list[i].Mine && (list[i].Free > 0) != (list[j].Free > 0) {
+			return list[i].Free > 0
+		}
+		if !list[i].Updated.Equal(list[j].Updated) {
+			return list[i].Updated.After(list[j].Updated)
 		}
 		if list[i].Name != list[j].Name {
 			return list[i].Name < list[j].Name
@@ -192,6 +249,34 @@ func (s *Service) listHTTP(w http.ResponseWriter, r *http.Request) {
 		return list[i].ID < list[j].ID
 	})
 	jsonResponse(w, http.StatusOK, list)
+}
+
+type journalEntry struct {
+	Result
+	Room    string   `json:"room"`
+	Name    string   `json:"name"`
+	Game    play.ID  `json:"game"`
+	Players []Player `json:"players"`
+	Seat    int      `json:"seat"`
+	Mode    string   `json:"mode"`
+}
+
+func (s *Service) journalHTTP(w http.ResponseWriter, r *http.Request) {
+	entries := []journalEntry{}
+	token := session(r)
+	for _, room := range s.roomsList() {
+		room.mu.Lock()
+		d := &room.data
+		if seat := d.seat(token); seat >= 0 {
+			players := slices.Clone(d.Players[:len(d.Settings.Seats)])
+			for _, result := range d.History {
+				entries = append(entries, journalEntry{result, room.id, d.Name, d.Settings.Game, players, seat, d.Settings.Mode})
+			}
+		}
+		room.mu.Unlock()
+	}
+	sort.Slice(entries, func(i, j int) bool { return entries[i].At.After(entries[j].At) })
+	jsonResponse(w, http.StatusOK, entries)
 }
 
 func (s *Service) createHTTP(w http.ResponseWriter, r *http.Request) {

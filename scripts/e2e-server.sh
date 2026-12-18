@@ -11,6 +11,6 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 0' TERM INT
 CGO_ENABLED=0 go build -tags embedweb -o "$scratch/azul" ./cmd/server
-AZUL_ADDR=127.0.0.1:18085 AZUL_DB="$scratch/game.sqlite" "$scratch/azul" &
+AZUL_ADDR=127.0.0.1:18149 AZUL_DB="$scratch/game.sqlite" "$scratch/azul" &
 pid=$!
 wait "$pid"

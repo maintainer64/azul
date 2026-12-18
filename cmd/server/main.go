@@ -29,7 +29,7 @@ func run() error {
 	defer stop()
 	path := os.Getenv("AZUL_DB")
 	if path == "" {
-		path = "data/azul.sqlite"
+		path = "data/uzor.sqlite"
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0750); err != nil {
 		return err
@@ -61,7 +61,7 @@ func run() error {
 	}()
 	serverDone := make(chan error, 1)
 	go func() { serverDone <- httpServer.Serve(listener) }()
-	slog.Info("Azul listening", "address", listener.Addr())
+	slog.Info("Uzor listening", "address", listener.Addr())
 	select {
 	case err := <-serverDone:
 		stop()

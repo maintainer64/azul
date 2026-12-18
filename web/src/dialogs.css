@@ -1,0 +1,439 @@
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+dialog {
+  padding: 0;
+  border: 1px solid var(--line);
+  width: min(495px, 94vw);
+  max-width: none;
+  max-height: 94dvh;
+  border-radius: 24px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 24px 100px #0207158a;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+dialog::backdrop {
+  background: #050c1ac9;
+  backdrop-filter: blur(8px);
+}
+.dialog-inner {
+  position: relative;
+}
+.dialog-inner > .art,
+.lobby > .art {
+  aspect-ratio: 4;
+}
+.close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  color: var(--ink);
+  background: #0c182adc;
+  z-index: 2;
+}
+.close:hover {
+  background-color: #253149;
+}
+.dialog-content {
+  padding: 22px 26px 25px;
+}
+.dialog-inner:not(:has(> .art)) > .dialog-content > .dialog-title {
+  margin: 0 30px 18px 0;
+}
+.dialog-content p {
+  color: #c7d3e6;
+}
+.setup-line {
+  margin: 1px 0 8px;
+}
+.setup-line .text-btn {
+  margin-right: -9px;
+}
+.muted {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.teaser {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 14px;
+  margin-bottom: 16px;
+  background: #23344e;
+  padding: 11px 14px;
+}
+.teaser p {
+  flex: 1;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.teaser button {
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  padding: 0 4px;
+  color: var(--gold);
+}
+.setup .segments {
+  margin-bottom: 15px;
+}
+.counter {
+  font-size: 16px;
+  font-weight: 760;
+  gap: 13px;
+}
+.counter button {
+  color: var(--link);
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: var(--raised);
+}
+.seat {
+  gap: 13px;
+  font-size: 15px;
+  margin: 9px 0;
+}
+.seat > b {
+  flex: auto;
+  overflow-wrap: anywhere;
+}
+.seat > span:last-child {
+  color: var(--muted);
+  font-size: 14px;
+}
+.seat .select {
+  min-width: 136px;
+  justify-content: space-between;
+  background: var(--raised);
+}
+.field {
+  display: block;
+  font-size: 14px;
+  font-weight: 690;
+}
+.field input {
+  margin-top: 7px;
+}
+.check {
+  font-size: 14px;
+  margin: 10px 0;
+  cursor: pointer;
+}
+details {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  font-size: 14px;
+}
+summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  list-style: none;
+  min-height: 46px;
+  font-weight: 680;
+  color: var(--muted);
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+details[open] summary svg {
+  transform: rotate(180deg);
+}
+details .between {
+  margin: 6px 0;
+}
+.sheet-actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--paper);
+  padding: 12px 0 16px;
+  margin: 0 0 -12px;
+  z-index: 2;
+  display: flex;
+  gap: 12px;
+}
+.sheet-actions .primary {
+  margin: 0;
+}
+.sheet-actions .outline {
+  white-space: nowrap;
+}
+.game-picker {
+  width: min(850px, 95vw);
+}
+.dialog-inner:not(:has(> .art))
+  > .dialog-content
+  > .dialog-title:is(.game-picker .dialog-title, .practice .dialog-title) {
+  position: sticky;
+  z-index: 4;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 55px;
+  background: var(--paper);
+  margin: -9px 0 6px;
+}
+:is(.game-picker, .practice) .dialog-title .close {
+  position: static;
+  order: 2;
+}
+.picker-mode {
+  font-weight: 640;
+  color: var(--muted);
+  margin: -6px 0 16px;
+  font-size: 14px;
+}
+.picker-tools {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: center;
+  margin-bottom: 18px;
+}
+.picker-tools .game-search {
+  flex: 1;
+}
+.picker-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.picker {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 15px;
+  display: grid;
+  text-align: left;
+  grid-template-columns: 1fr auto;
+  gap: 0;
+  align-content: start;
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px #ffffff0a;
+}
+.picker .art {
+  grid-column: 1/-1;
+  aspect-ratio: 2.25;
+}
+.picker-title {
+  padding: 10px 0 11px 12px;
+  font-size: 15px;
+  font-weight: 740;
+  letter-spacing: -0.02em;
+}
+.picker-count,
+.participants small,
+.picker-title small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 560;
+  margin-top: 3px;
+}
+.picker-count {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 0 10px 0 4px;
+  white-space: nowrap;
+}
+.picker-count svg {
+  width: 15px;
+}
+.room-preview .table {
+  margin: 14px auto 0;
+  max-width: 350px;
+}
+.room-preview .table .board-zone {
+  max-width: 100%;
+}
+.room-preview .table .mosaic {
+  --gap: 3px;
+}
+.room-preview .mosaic h3 {
+  font-size: 14px;
+}
+.room-preview .play-grid {
+  gap: 5px;
+}
+.participants {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.participants button {
+  justify-content: start;
+  gap: 8px;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  text-align: left;
+  font-size: 14px;
+}
+.participants button[aria-pressed='true'] {
+  border-color: var(--mint);
+  background: #183b43;
+}
+.participants .avatar {
+  width: 32px;
+}
+.participants span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.participants b {
+  margin-left: auto;
+  font-size: 18px;
+}
+.practice {
+  width: min(1030px, 95vw);
+}
+.practice .dialog-content > p {
+  margin: 0 0 15px;
+}
+.practice .hint-text {
+  display: none;
+}
+@media (max-width: 740px) {
+  dialog,
+  dialog.practice,
+  dialog.game-picker {
+    width: 100%;
+    margin: auto 0 0;
+    border-radius: 23px 23px 0 0;
+    border: 0;
+  }
+  .dialog-content {
+    padding: 20px 18px max(20px, env(safe-area-inset-bottom));
+  }
+  .dialog-inner > .art {
+    aspect-ratio: 4.3;
+  }
+  .sheet-actions {
+    padding-bottom: max(13px, env(safe-area-inset-bottom));
+    gap: 8px;
+  }
+  .sheet-actions .primary {
+    padding: 0 9px;
+    font-size: 14px;
+  }
+  .picker-tools {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .picker-tools .segments,
+  .picker-tools .game-search {
+    flex-basis: 100%;
+  }
+  .picker-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 11px;
+  }
+  .picker .art {
+    aspect-ratio: 1.85;
+  }
+  .picker-title {
+    font-size: 14px;
+    padding: 9px 9px 10px;
+  }
+  .picker-count {
+    align-self: end;
+    padding: 0 8px 9px 0;
+  }
+  .picker-title {
+    grid-column: 1/3;
+    grid-row: 2;
+  }
+  .picker-count {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .practice .dialog-content {
+    padding: 16px 9px max(13px, env(safe-area-inset-bottom));
+  }
+  .practice .dialog-title h2 {
+    font-size: 20px;
+    padding-left: 5px;
+  }
+  .practice .dialog-content > p {
+    font-size: 13px;
+    margin: 0 6px 11px;
+  }
+  .participants .avatar {
+    width: 28px;
+  }
+  .participants button {
+    font-size: 13px;
+  }
+  .teaser {
+    padding: 9px 11px;
+  }
+  .seat {
+    gap: 9px;
+  }
+  .seat .select {
+    min-width: 116px;
+    padding: 0 10px;
+  }
+  .segments button {
+    font-size: 13px;
+    padding: 6px;
+    min-height: 42px;
+  }
+}
+@media (max-width: 385px) {
+  .dialog-content {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .setup-line .muted {
+    font-size: 13px;
+  }
+  .seat {
+    font-size: 14px;
+  }
+  .segments button {
+    font-size: 12px;
+  }
+  .sheet-actions .outline {
+    padding: 0 9px;
+    font-size: 13px;
+  }
+  .practice .dialog-title h2 {
+    font-size: 17px;
+  }
+  .picker-grid {
+    gap: 9px;
+  }
+  .picker-title {
+    font-size: 13px;
+  }
+  .participants .avatar {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] {
+    animation: sheet 0.16s ease-out;
+  }
+  @keyframes sheet {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+  }
+}
+
+.picker-grid > p {
+  grid-column: 1/-1;
+  text-align: center;
+}
+.picker:focus-visible {
+  outline-offset: 2px;
+}

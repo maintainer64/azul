@@ -18,7 +18,7 @@ curl -fsS "$base/" | grep -q '/assets/'
 curl -fsS "$base/api/rooms" | grep -q '^\[\]'
 cookie=$(curl -fsS -X POST -D - -o /dev/null "$base/api/session" | awk 'tolower($1) == "set-cookie:" {split($2, fields, ";"); print fields[1]}')
 curl -fsS -H "Cookie: $cookie" -H 'Content-Type: application/json' -d \
-  '{"name":"Smoke","nickname":"Host","private":false,"settings":{"rules":"gray","timer":"soft","seconds":60,"seats":["human","easy"]}}' \
+  '{"name":"Smoke","nickname":"Host","private":false,"settings":{"game":"azul","mode":"online","rules":"gray","timer":"soft","seconds":60,"seats":["human","easy"]}}' \
   "$base/api/rooms" | grep -q '"name":"Smoke"'
 docker restart "$container" >/dev/null
 base="http://$(docker port "$container" 8080)"

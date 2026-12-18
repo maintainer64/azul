@@ -14,11 +14,13 @@ import (
 
 	"github.com/maintainer64/azul/internal/bot"
 	"github.com/maintainer64/azul/internal/game"
+	"github.com/maintainer64/azul/internal/play"
 	"github.com/maintainer64/azul/internal/storage"
 )
 
 type Settings struct {
-	Mode    string       `json:"mode,omitempty"`
+	Game    play.ID      `json:"game"`
+	Mode    string       `json:"mode"`
 	Rules   game.Ruleset `json:"rules"`
 	Timer   string       `json:"timer"`
 	Seconds int          `json:"seconds"`
@@ -26,7 +28,7 @@ type Settings struct {
 }
 
 func (s Settings) valid() bool {
-	if s.Rules != game.Classic && s.Rules != game.Gray {
+	if !play.Valid(s.Game, len(s.Seats), s.Rules) {
 		return false
 	}
 	if s.Timer != "off" && s.Timer != "soft" && s.Timer != "hard" {
@@ -35,15 +37,14 @@ func (s Settings) valid() bool {
 	if s.Timer != "off" && !slices.Contains([]int{30, 60, 120, 300}, s.Seconds) {
 		return false
 	}
-	if len(s.Seats) < 2 || len(s.Seats) > 4 || s.Seats[0] != bot.Human {
+	if s.Seats[0] != bot.Human {
 		return false
 	}
-	if s.Mode != "" && s.Mode != "solo" && s.Mode != "local" && s.Mode != "tutorial" {
+	if s.Mode != "online" && s.Mode != "solo" && s.Mode != "local" {
 		return false
 	}
 	for i, level := range s.Seats {
-		if !level.Valid() || (s.Mode == "local" && level != bot.Human) ||
-			((s.Mode == "solo" || s.Mode == "tutorial") && i > 0 && level == bot.Human) {
+		if !level.Valid() || (s.Mode == "solo" && i > 0 && level == bot.Human) {
 			return false
 		}
 	}
@@ -55,45 +56,40 @@ type Player struct {
 	Level bot.Level `json:"level"`
 }
 
-type MoveVisual struct {
-	Revision  uint64        `json:"revision"`
-	Seat      int           `json:"seat"`
-	Action    game.Action   `json:"action"`
-	Taken     int           `json:"taken"`
-	Leftovers [5]uint8      `json:"leftovers"`
-	Effects   []game.Effect `json:"effects"`
-}
 type Result struct {
-	ID        string                `json:"id"`
-	Winners   []int                 `json:"winners"`
-	Scores    []int                 `json:"scores"`
-	Breakdown []game.ScoreBreakdown `json:"breakdown,omitempty"`
+	ID      string    `json:"id"`
+	At      time.Time `json:"at"`
+	Winners []int     `json:"winners"`
+	Scores  []int     `json:"scores"`
 }
-
+type Turn struct {
+	Seat int       `json:"seat"`
+	Move play.Move `json:"move"`
+}
 type Vote struct {
 	Until time.Time `json:"until"`
 	Yes   [4]bool   `json:"yes"`
 }
 
 type roomState struct {
-	Name          string
-	Private       bool
-	Invite        string
-	Watch         string
-	Settings      Settings
-	Players       [4]Player
-	Sessions      [4]string
-	Game          *game.State
-	GameID        string
-	Undo          *game.State
-	UndoVote      *Vote
-	Rematch       [4]bool
-	Deadline      time.Time
-	History       []Result
-	Visuals       []MoveVisual
-	Penalties     [4]int
-	UndoPenalties [4]int
-	UndoVisuals   []MoveVisual
+	Name        string
+	Private     bool
+	Invite      string
+	Watch       string
+	Settings    Settings
+	Players     [4]Player
+	Sessions    [4]string
+	Game        *play.Position
+	GameID      string
+	Undo        *play.Position
+	UndoVote    *Vote
+	PausedClock time.Duration
+	Rematch     [4]bool
+	Deadline    time.Time
+	History     []Result
+	Last        *Turn
+	UndoLast    *Turn
+	Updated     time.Time
 }
 
 type room struct {
@@ -106,33 +102,32 @@ type room struct {
 }
 
 type Snapshot struct {
-	ID            string            `json:"id"`
-	Name          string            `json:"name"`
-	Private       bool              `json:"private"`
-	Invite        string            `json:"invite,omitempty"`
-	Watch         string            `json:"watch,omitempty"`
-	Revision      uint64            `json:"revision"`
-	Settings      Settings          `json:"settings"`
-	Players       []Player          `json:"players"`
-	Seat          int               `json:"seat"`
-	Game          *game.Observation `json:"game"`
-	GameID        string            `json:"gameId"`
-	UndoAvailable bool              `json:"undoAvailable"`
-	UndoVote      *Vote             `json:"undoVote"`
-	Rematch       [4]bool           `json:"rematch"`
-	Deadline      time.Time         `json:"deadline"`
-	ServerTime    time.Time         `json:"serverTime"`
-	History       []Result          `json:"history"`
-	Visuals       []MoveVisual      `json:"visuals,omitempty"`
+	ID            string     `json:"id"`
+	Name          string     `json:"name"`
+	Private       bool       `json:"private"`
+	Invite        string     `json:"invite,omitempty"`
+	Watch         string     `json:"watch,omitempty"`
+	Revision      uint64     `json:"revision"`
+	Settings      Settings   `json:"settings"`
+	Players       []Player   `json:"players"`
+	Seat          int        `json:"seat"`
+	Game          *play.View `json:"game"`
+	GameID        string     `json:"gameId"`
+	UndoAvailable bool       `json:"undoAvailable"`
+	UndoVote      *Vote      `json:"undoVote"`
+	Rematch       [4]bool    `json:"rematch"`
+	Deadline      time.Time  `json:"deadline"`
+	ServerTime    time.Time  `json:"serverTime"`
+	Last          *Turn      `json:"last"`
 }
 
 type Command struct {
-	ID       string      `json:"id"`
-	Revision uint64      `json:"revision"`
-	Kind     string      `json:"kind"`
-	Action   game.Action `json:"action"`
-	Settings Settings    `json:"settings"`
-	Accept   bool        `json:"accept"`
+	ID       string   `json:"id"`
+	Revision uint64   `json:"revision"`
+	Kind     string   `json:"kind"`
+	Move     *int     `json:"move"`
+	Settings Settings `json:"settings"`
+	Accept   bool     `json:"accept"`
 }
 
 type repository interface {
@@ -170,6 +165,9 @@ func New(store repository) (*Service, error) {
 		if err := json.Unmarshal(record.Data, &r.data); err != nil {
 			return nil, err
 		}
+		if !r.data.Settings.valid() {
+			return nil, errors.New("invalid room settings in storage")
+		}
 		service.rooms[r.id] = r
 	}
 	return service, nil
@@ -202,17 +200,19 @@ func (s *Service) create(name, nickname, session string, private bool, settings 
 		return nil, errInvalid
 	}
 	r := &room{id: randomID(), revision: 1, changed: make(chan struct{}), data: roomState{
-		Name: name, Private: private || settings.Mode != "", Invite: randomID(), Watch: randomID(), Settings: settings,
+		Updated: s.now(), Name: name, Private: private || settings.Mode != "online", Invite: randomID(), Watch: randomID(), Settings: settings,
 	}}
 	r.data.setSettings(settings)
 	r.data.Sessions[0] = session
 	r.data.Players[0].Name = nickname
 	if settings.Mode == "local" {
 		for i := 1; i < len(settings.Seats); i++ {
-			r.data.Players[i].Name = "Player " + strconv.Itoa(i+1)
+			if settings.Seats[i] == bot.Human {
+				r.data.Players[i].Name = "Игрок " + strconv.Itoa(i+1)
+			}
 		}
 	}
-	if settings.Mode != "" {
+	if settings.Mode != "online" {
 		r.data.start(s.now())
 	}
 	data, err := json.Marshal(r.data)
@@ -238,7 +238,7 @@ func (d *roomState) setSettings(settings Settings) {
 		}
 		level := settings.Seats[i]
 		if level != bot.Human {
-			d.Players[i] = Player{Name: "Bot " + strconv.Itoa(i+1), Level: level}
+			d.Players[i] = Player{Name: [4]string{"", "Лис", "Сова", "Ёж"}[i], Level: level}
 		} else if d.Sessions[i] == "" {
 			d.Players[i] = Player{Level: bot.Human}
 		}
@@ -250,6 +250,15 @@ func (d *roomState) seat(session string) int {
 		return -1
 	}
 	return slices.Index(d.Sessions[:], session)
+}
+
+// canMove also covers an active human sharing the host's device.
+func (d *roomState) canMove(seat int) bool {
+	if seat < 0 || d.Game == nil || d.Game.Finished() || d.UndoVote != nil {
+		return false
+	}
+	turn := d.Game.Current()
+	return d.Settings.Seats[turn] == bot.Human && (seat == turn || (d.Settings.Mode == "local" && seat == 0))
 }
 
 func (r *room) snapshot(session, watch string, now time.Time) (Snapshot, <-chan struct{}, error) {
@@ -266,14 +275,14 @@ func (r *room) snapshot(session, watch string, now time.Time) (Snapshot, <-chan 
 	view := Snapshot{ID: r.id, Name: d.Name, Private: d.Private, Revision: r.revision, Settings: d.Settings,
 		Players: append([]Player{}, d.Players[:len(d.Settings.Seats)]...), Seat: seat, GameID: d.GameID,
 		UndoAvailable: d.Undo != nil && seat >= 0, UndoVote: d.UndoVote, Rematch: d.Rematch, Deadline: d.Deadline,
-		ServerTime: now, History: d.History, Visuals: d.Visuals}
+		ServerTime: now, Last: d.Last}
 	if seat >= 0 {
 		view.Invite, view.Watch = d.Invite, d.Watch
 	}
 	if d.Game != nil {
-		observer := seat
-		if d.Settings.Mode == "local" && seat == 0 {
-			observer = d.Game.Current
+		observer := -1
+		if d.canMove(seat) {
+			observer = d.Game.Current()
 		}
 		pos := d.Game.Observe(observer)
 		view.Game = &pos
@@ -306,9 +315,7 @@ func (s *Service) commit(r *room, next roomState, kind, key string, detail any) 
 		return err
 	}
 	revision := r.revision + 1
-	if len(next.Visuals) > 0 && next.Visuals[len(next.Visuals)-1].Revision == 0 {
-		next.Visuals[len(next.Visuals)-1].Revision = revision
-	}
+	next.Updated = s.now()
 	data, err := json.Marshal(next)
 	if err != nil {
 		return err
@@ -361,7 +368,7 @@ func (s *Service) command(r *room, session string, cmd Command) error {
 }
 
 func (d *roomState) apply(seat int, cmd Command, now time.Time) error {
-	active := d.Game != nil && d.Game.Phase != game.Finished
+	active := d.Game != nil && !d.Game.Finished()
 	switch cmd.Kind {
 	case "settings":
 		if seat != 0 || d.Game != nil || cmd.Settings.Mode != d.Settings.Mode || !cmd.Settings.valid() {
@@ -384,34 +391,42 @@ func (d *roomState) apply(seat int, cmd Command, now time.Time) error {
 		}
 		d.start(now)
 	case "move":
-		if !active || (d.Game.Current != seat && !(seat == 0 && d.Settings.Mode == "local")) {
+		if cmd.Move == nil || !d.canMove(seat) {
 			return errInvalid
 		}
 		if d.Settings.Timer == "hard" && !d.Deadline.IsZero() && !now.Before(d.Deadline) {
 			return errTooLate
 		}
-		before := *d.Game
-		penalties, visuals := d.Penalties, d.Visuals
-		if err := d.move(cmd.Action, now); err != nil {
+		before, last := d.Game, d.Last
+		if err := d.move(*cmd.Move, now); err != nil {
 			return err
 		}
-		if d.Game.Phase != game.Finished {
-			d.Undo = &before
-			d.UndoPenalties, d.UndoVisuals = penalties, visuals
+		if !d.Game.Finished() {
+			d.Undo, d.UndoLast = before, last
 		}
 		d.UndoVote = nil
 	case "undo":
 		if !active || d.Undo == nil {
 			return errInvalid
 		}
-		if d.UndoVote == nil || !now.Before(d.UndoVote.Until) {
+		if d.UndoVote != nil && !now.Before(d.UndoVote.Until) {
+			d.resumeClock(d.UndoVote.Until)
+		}
+		if d.UndoVote == nil {
 			if !cmd.Accept {
 				return errInvalid
+			}
+			if !d.Deadline.IsZero() {
+				if d.Settings.Timer == "hard" && !now.Before(d.Deadline) {
+					return errTooLate
+				}
+				d.PausedClock = d.Deadline.Sub(now)
+				d.Deadline = time.Time{}
 			}
 			d.UndoVote = &Vote{Until: now.Add(time.Minute)}
 		} else {
 			if !cmd.Accept {
-				d.UndoVote = nil
+				d.resumeClock(now)
 				return nil
 			}
 			vote := *d.UndoVote
@@ -420,13 +435,12 @@ func (d *roomState) apply(seat int, cmd Command, now time.Time) error {
 		d.UndoVote.Yes[seat] = true
 		if d.unanimous(d.UndoVote.Yes) {
 			d.Game, d.Undo, d.UndoVote = d.Undo, nil, nil
-			d.Penalties = d.UndoPenalties
-			d.Visuals = d.UndoVisuals
-			d.UndoVisuals = nil
+			d.Last, d.UndoLast = d.UndoLast, nil
+			d.PausedClock = 0
 			d.setDeadline(now)
 		}
 	case "rematch":
-		if d.Game == nil || d.Game.Phase != game.Finished {
+		if d.Game == nil || !d.Game.Finished() {
 			return errInvalid
 		}
 		d.Rematch[seat] = cmd.Accept
@@ -453,17 +467,8 @@ func (d *roomState) unanimous(votes [4]bool) bool {
 
 func (d *roomState) start(now time.Time) {
 	d.GameID = randomID()
-	state, _ := game.New(len(d.Settings.Seats), d.Settings.Rules, randSeed())
-	if d.Settings.Mode == "tutorial" {
-		for seed := uint64(1); ; seed++ {
-			state, _ = game.New(len(d.Settings.Seats), d.Settings.Rules, seed)
-			if state.Current == 0 {
-				break
-			}
-		}
-	}
-	d.Game = &state
-	d.Visuals, d.UndoVisuals, d.Penalties = nil, nil, [4]int{}
+	d.Game = play.New(d.Settings.Game, len(d.Settings.Seats), d.Settings.Rules, randSeed())
+	d.Last, d.UndoLast = nil, nil
 	d.Undo, d.UndoVote, d.Rematch = nil, nil, [4]bool{}
 	d.setDeadline(now)
 }
@@ -478,47 +483,35 @@ func randSeed() uint64 {
 	return seed
 }
 
+func (d *roomState) resumeClock(now time.Time) {
+	d.UndoVote = nil
+	if d.Settings.Timer != "off" && d.Settings.Seats[d.Game.Current()] == bot.Human {
+		d.Deadline = now.Add(d.PausedClock)
+	}
+	d.PausedClock = 0
+}
+
 func (d *roomState) setDeadline(now time.Time) {
 	d.Deadline = time.Time{}
-	if d.Game.Phase != game.Finished && d.Settings.Timer != "off" && d.Settings.Seats[d.Game.Current] == bot.Human {
+	if !d.Game.Finished() && d.Settings.Timer != "off" && d.Settings.Seats[d.Game.Current()] == bot.Human {
 		d.Deadline = now.Add(time.Duration(d.Settings.Seconds) * time.Second)
 	}
 }
 
-func (d *roomState) move(action game.Action, now time.Time) error {
-	next := *d.Game
-	effects, err := next.ApplyWithEffects(action)
+func (d *roomState) move(index int, now time.Time) error {
+	before := d.Game
+	next, move, err := before.Next(index)
 	if err != nil {
 		return errInvalid
 	}
-	visual := MoveVisual{Seat: d.Game.Current, Action: action, Effects: effects}
-	if action.Kind == "draft" {
-		if action.Source == game.Center {
-			visual.Taken = int(d.Game.Middle[action.Color-1])
-		} else {
-			visual.Leftovers = d.Game.Factories[action.Source]
-			visual.Taken = int(visual.Leftovers[action.Color-1])
-			visual.Leftovers[action.Color-1] = 0
-		}
-	}
-	d.Visuals = append(append([]MoveVisual{}, d.Visuals[max(0, len(d.Visuals)-31):]...), visual)
-	for _, effect := range effects {
-		if effect.Kind == "penalty" {
-			d.Penalties[effect.Seat] -= effect.Points
-		}
-	}
-	d.Game = &next
+	d.Last = &Turn{Seat: before.Current(), Move: move}
+	d.Game = next
 	d.setDeadline(now)
-	if next.Phase == game.Finished {
-		result := Result{ID: d.GameID, Winners: next.Winners}
-		for i := range next.Players {
-			result.Scores = append(result.Scores, next.Boards[i].Score)
-			breakdown := next.Boards[i].Breakdown()
-			breakdown.Penalties = d.Penalties[i]
-			result.Breakdown = append(result.Breakdown, breakdown)
-		}
+	if next.Finished() {
+		view := next.Observe(-1)
+		result := Result{ID: d.GameID, At: now, Winners: view.Winners, Scores: view.Scores}
 		d.History = append(append([]Result{}, d.History...), result)
-		d.Undo, d.UndoVote = nil, nil
+		d.Undo, d.UndoVote, d.UndoLast = nil, nil, nil
 	}
 	return nil
 }
@@ -546,15 +539,18 @@ func (s *Service) advance(ctx context.Context, r *room) {
 	defer r.mu.Unlock()
 	d, now := r.data, s.now()
 	if d.UndoVote != nil && !now.Before(d.UndoVote.Until) {
-		d.UndoVote = nil
+		d.resumeClock(d.UndoVote.Until)
 		_ = s.commit(r, d, "undo_expired", "", nil)
 		return
 	}
-	if r.searching || d.Game == nil || d.Game.Phase == game.Finished {
+	if r.searching || d.Game == nil || d.Game.Finished() || d.UndoVote != nil {
 		return
 	}
-	level := d.Settings.Seats[d.Game.Current]
+	level := d.Settings.Seats[d.Game.Current()]
 	kind := "bot"
+	if level != bot.Human && now.Sub(d.Updated) < 550*time.Millisecond {
+		return
+	}
 	if level == bot.Human {
 		if d.Settings.Timer != "hard" || d.Deadline.IsZero() || now.Before(d.Deadline) {
 			return
@@ -567,21 +563,15 @@ func (s *Service) advance(ctx context.Context, r *room) {
 		return
 	}
 	r.searching = true
-	revision, state := r.revision, *d.Game
+	revision, state := r.revision, d.Game
 	s.jobs.Go(func() {
 		defer func() { <-s.workers }()
-		budget, simulations := 350*time.Millisecond, 500
-		if level == bot.Expert {
-			budget, simulations = 950*time.Millisecond, 1800
-		}
-		search, cancel := context.WithTimeout(ctx, budget)
-		defer cancel()
-		action := bot.Choose(search, state, level, randSeed(), simulations)
+		action := state.Choose(ctx, level, randSeed())
 		s.applyAutomatic(ctx, r, revision, kind, action)
 	})
 }
 
-func (s *Service) applyAutomatic(ctx context.Context, r *room, revision uint64, kind string, action game.Action) {
+func (s *Service) applyAutomatic(ctx context.Context, r *room, revision uint64, kind string, action int) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.searching = false

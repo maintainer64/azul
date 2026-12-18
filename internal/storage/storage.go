@@ -68,7 +68,7 @@ func migrate(db *gorm.DB) error {
 			return err
 		}
 		if len(versions) > 0 {
-			if versions[0].ID != 1 {
+			if versions[0].ID != 2 {
 				return fmt.Errorf("unsupported SQLite schema version %d", versions[0].ID)
 			}
 			return nil
@@ -76,7 +76,7 @@ func migrate(db *gorm.DB) error {
 		if err := tx.Migrator().CreateTable(&Room{}, &Event{}); err != nil {
 			return err
 		}
-		return tx.Create(&schemaVersion{ID: 1}).Error
+		return tx.Create(&schemaVersion{ID: 2}).Error
 	})
 }
 

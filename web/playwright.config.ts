@@ -8,7 +8,7 @@ export default defineConfig({
   workers: 1,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    baseURL: external ?? 'http://127.0.0.1:18085',
+    baseURL: external ?? 'http://127.0.0.1:18149',
     browserName: 'chromium',
     launchOptions: { executablePath: process.env.AZUL_CHROMIUM },
     screenshot: 'only-on-failure',
@@ -16,7 +16,7 @@ export default defineConfig({
   },
   webServer: external ? undefined : {
     command: 'sh ../scripts/e2e-server.sh',
-    url: 'http://127.0.0.1:18085/healthz',
+    url: 'http://127.0.0.1:18149/healthz',
     timeout: 120_000,
     gracefulShutdown: { signal: 'SIGTERM', timeout: 4_000 },
   },
