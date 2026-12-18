@@ -99,10 +99,21 @@ test.describe('phone controls', () => {
       });
     }
     await expect(page.locator('.drag-tile')).toBeVisible();
+    // Finish the placement gesture over the visible preview. Releasing while
+    // still moving can make Chromium treat the next tap as stopping a fling.
+    const row = page.getByLabel('Ряд 4', { exact: true });
+    await expect(row).toHaveAttribute('aria-pressed', 'true');
+    await row.locator('.ghost').first().evaluate(async (tile) => {
+      await Promise.all(tile.getAnimations().map((animation) => animation.finished));
+    });
     await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await session.detach();
     await expect(page.locator('.drag-tile')).toHaveCount(0);
     await expect(page.locator('.action-bar')).toContainText('Ряд 4');
-    await page.locator('.line').nth(4).tap();
+    const next = page.getByLabel('Ряд 5', { exact: true });
+    await next.tap();
+    await expect(next).toHaveAttribute('aria-pressed', 'true');
+    await expect(row).toHaveAttribute('aria-pressed', 'false');
     await expect(page.locator('.action-bar')).toContainText('Ряд 5');
     await page.getByLabel('Сбросить выбор').tap();
     await expect(page.locator('.line.chosen,.selected')).toHaveCount(0);
